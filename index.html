@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FX Compound Pro | 完全軌跡連動トラッカー</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <meta name="theme-color" content="#0B1121">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-main: #0B1121; --bg-card: #151E32; --border-color: #1F2940;
+            --text-main: #E2E8F0; --text-muted: #94A3B8; --accent-cyan: #00D4FF;
+            --accent-gold: #FACC15; --accent-red: #F43F5E; --accent-green: #10B981;
+            --accent-purple: #8B5CF6;
+        }
+        body { font-family: 'Inter', 'Noto Sans JP', sans-serif; background-color: var(--bg-main); color: var(--text-main); margin: 0; padding: 40px 20px; -webkit-font-smoothing: antialiased; }
+        .container { max-width: 1500px; margin: 0 auto; }
+        .header-title { text-align: center; margin-bottom: 40px; }
+        .header-title h1 { font-size: 2.5em; font-weight: 800; margin: 0; background: linear-gradient(90deg, #00D4FF, #FACC15); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: 1px; }
+        .header-title p { color: var(--text-muted); margin-top: 10px; font-size: 1.1em; }
+        .dashboard-grid { display: grid; grid-template-columns: 1fr; gap: 25px; margin-bottom: 25px; }
+        .dashboard-tables { display: grid; grid-template-columns: 1fr; gap: 25px; }
+        @media (min-width: 1024px) { .dashboard-grid { grid-template-columns: 400px 1fr; } .dashboard-tables { grid-template-columns: 1fr 1.5fr; } }
+        .card { background-color: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; padding: 25px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; }
+        .card-title { font-size: 1.1em; font-weight: 700; color: white; margin-top: 0; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; }
+        .card-title::before { content: ''; display: block; width: 4px; height: 18px; background: var(--accent-cyan); border-radius: 2px; }
+        .section-label { font-size: 0.85em; color: var(--accent-cyan); font-weight: 700; margin: 15px 0 10px 0; text-transform: uppercase; letter-spacing: 1px; }
+        .control-group { display: flex; flex-direction: column; margin-bottom: 15px; }
+        .control-group label { font-size: 0.85em; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+        .control-group input[type="number"], .control-group select { background-color: #0F172A; border: 1px solid var(--border-color); color: white; padding: 10px 14px; border-radius: 8px; font-size: 1em; font-family: inherit; transition: all 0.3s ease; }
+        .control-group input:focus, .control-group select:focus { outline: none; border-color: var(--accent-cyan); box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.15); }
+        .row-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .calc-btn { background: linear-gradient(135deg, #00D4FF 0%, #3B82F6 100%); color: white; border: none; width: 100%; padding: 16px; border-radius: 8px; font-size: 1.1em; font-weight: 700; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(0, 212, 255, 0.3); margin-top: 10px; }
+        .calc-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0, 212, 255, 0.5); }
+        .chart-container { position: relative; flex-grow: 1; min-height: 400px; width: 100%; }
+        .annual-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px; margin-top: 5px; }
+        .annual-card { background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-color); border-radius: 12px; padding: 18px; transition: transform 0.2s ease, border-color 0.2s ease; }
+        .annual-card:hover { border-color: rgba(0, 212, 255, 0.5); transform: translateY(-2px); }
+        .annual-year-title { font-size: 1.15em; font-weight: 800; color: white; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
+        .annual-year-title::before { content: '■'; color: var(--accent-purple); font-size: 0.8em; }
+        .annual-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9em; }
+        .annual-row span:first-child { color: var(--text-muted); }
+        .annual-row span:last-child { font-weight: 600; color: white; }
+        .annual-net-row { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+        .annual-net-row span:first-child { color: white; font-weight: 600; font-size: 0.95em; }
+        .annual-net-row span:last-child { font-weight: 800; color: var(--accent-green); font-size: 1.2em; }
+        .table-container { flex-grow: 1; height: 500px; overflow-y: auto; border-radius: 12px; background-color: var(--bg-card); border: 1px solid var(--border-color); }
+        .table-container::-webkit-scrollbar { width: 8px; }
+        .table-container::-webkit-scrollbar-track { background: var(--bg-main); }
+        .table-container::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        .table-container::-webkit-scrollbar-thumb:hover { background: #475569; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.95em; }
+        th, td { padding: 14px 16px; border-bottom: 1px solid var(--border-color); }
+        th { background-color: rgba(15, 23, 42, 0.95); color: var(--text-muted); font-weight: 600; position: sticky; top: 0; z-index: 10; font-size: 0.85em; letter-spacing: 0.5px; backdrop-filter: blur(4px); }
+        td.text-right { text-align: right; } td.text-center { text-align: center; } td.text-left { text-align: left; }
+        tr:hover { background-color: rgba(255, 255, 255, 0.02); }
+        .tag { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 0.85em; font-weight: 600; margin: 2px; }
+        .tag-buy { background: rgba(16, 185, 129, 0.15); color: var(--accent-green); border: 1px solid rgba(16, 185, 129, 0.3); }
+        .tag-tax { background: rgba(250, 204, 21, 0.15); color: var(--accent-gold); border: 1px solid rgba(250, 204, 21, 0.3); }
+        .tag-withdraw { background: rgba(244, 63, 94, 0.15); color: var(--accent-red); border: 1px solid rgba(244, 63, 94, 0.3); }
+        .tag-offset { background: rgba(148, 163, 184, 0.15); color: var(--text-muted); border: 1px solid rgba(148, 163, 184, 0.3); }
+        .milestone-first { background: rgba(0, 212, 255, 0.15); color: var(--accent-cyan); border: 1px solid rgba(0, 212, 255, 0.3); }
+        .milestone-revisit { background: rgba(139, 92, 246, 0.15); color: var(--accent-purple); border: 1px solid rgba(139, 92, 246, 0.3); }
+        .highlight-cyan { color: var(--accent-cyan); font-weight: 700; }
+        .date-edit { background-color: rgba(15, 23, 42, 0.8); border: 1px solid var(--border-color); color: var(--text-main); padding: 6px 10px; border-radius: 6px; font-family: 'Inter', sans-serif; font-size: 0.95em; font-weight: 600; cursor: pointer; transition: all 0.2s; text-align: center; width: 140px; }
+        .date-edit:focus { outline: none; border-color: var(--accent-cyan); box-shadow: 0 0 0 2px rgba(0, 212, 255, 0.2); }
+        .date-edit::-webkit-calendar-picker-indicator { filter: invert(0.8); cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header-title">
+            <h1>FX Compound Pro</h1>
+            <p>Milestone Tracker & Investment Simulator (2026 - 2034)</p>
+        </div>
+        <div class="dashboard-grid">
+            <div class="card">
+                <h2 class="card-title">Strategy Parameters</h2>
+                <div class="section-label">General Settings (軌跡連動)</div>
+                <div class="control-group">
+                    <label>初期投入資金 (2026/1/1時点)</label>
+                    <input type="number" id="initFund" value="31100000" step="100000">
+                </div>
+                <div class="control-group">
+                    <label>トルコリラスワップ (円 / 1万通貨)</label>
+                    <input type="number" id="trySwap" value="25.1" step="0.1">
+                </div>
+                <div class="section-label">Milestone Tracker (記録区切り)</div>
+                <div class="control-group">
+                    <label>フェーズ切替 残高基準 (円)</label>
+                    <input type="number" id="phaseLimit" value="38000000" step="500000">
+                </div>
+                <div class="control-group">
+                    <label>基準額【未満】の区切り間隔 (円)</label>
+                    <input type="number" id="phase1Step" value="300000" step="10000">
+                </div>
+                <div class="control-group">
+                    <label>基準額【以上】の区切り間隔 (円)</label>
+                    <input type="number" id="phase2Step" value="500000" step="10000">
+                </div>
+                <div class="section-label">Withdrawal Rule (引き出し計画)</div>
+                <div class="control-group">
+                    <label>毎月の引出額 (円)</label>
+                    <input type="number" id="withdrawAmount" value="400000" step="10000">
+                </div>
+                <div class="row-inputs">
+                    <div class="control-group">
+                        <label>引出開始年</label>
+                        <select id="withdrawStartYear">
+                            <option value="2026">2026年</option>
+                            <option value="2027">2027年</option>
+                            <option value="2028" selected>2028年</option>
+                            <option value="2029">2029年</option>
+                            <option value="2030">2030年</option>
+                            <option value="2031">2031年</option>
+                            <option value="2032">2032年</option>
+                            <option value="2033">2033年</option>
+                            <option value="2034">2034年</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label>引出開始月</label>
+                        <select id="withdrawStartMonth">
+                            <option value="1">1月</option>
+                            <option value="2">2月</option>
+                            <option value="3">3月</option>
+                            <option value="4" selected>4月</option>
+                            <option value="5">5月</option>
+                            <option value="6">6月</option>
+                            <option value="7">7月</option>
+                            <option value="8">8月</option>
+                            <option value="9">9月</option>
+                            <option value="10">10月</option>
+                            <option value="11">11月</option>
+                            <option value="12">12月</option>
+                        </select>
+                    </div>
+                </div>
+                <button class="calc-btn" onclick="runSim()">RUN SIMULATION<br><span style="font-size: 0.75em; font-weight: normal;">(オフセット補正を反映して再構築)</span></button>
+            </div>
+            <div class="card">
+                <h2 class="card-title">Asset Growth & Position Size</h2>
+                <div class="chart-container"><canvas id="simChart"></canvas></div>
+            </div>
+        </div>
+        <div class="card" style="margin-bottom: 25px;">
+            <h2 class="card-title" style="margin-bottom: 10px;">年間収益サマリー (純利益予測)</h2>
+            <div class="annual-summary-grid" id="annualSummaryContainer"></div>
+        </div>
+        <div class="dashboard-tables">
+            <div class="card" style="padding: 0; overflow: hidden; border: none;">
+                <h2 class="card-title" style="margin: 20px 20px 0 20px;">マイルストーン到達履歴</h2>
+                <div class="table-container" style="border: none; border-top: 1px solid var(--border-color); border-radius: 0;">
+                    <table id="milestoneTable">
+                        <thead><tr><th class="text-center">到達日 (手動補正可)</th><th class="text-right">到達マイルストーン</th><th class="text-right">リラ保有数</th><th class="text-left">ステータス / イベント</th></tr></thead>
+                        <tbody id="milestoneBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card" style="padding: 0; overflow: hidden; border: none;">
+                <h2 class="card-title" style="margin: 20px 20px 0 20px;">月別推移データ</h2>
+                <div class="table-container" style="border: none; border-top: 1px solid var(--border-color); border-radius: 0;">
+                    <table id="resultTable">
+                        <thead><tr><th class="text-center">年月</th><th class="text-right">月末残高 (円)</th><th class="text-right">スワップ獲得</th><th class="text-right">リラ保有</th><th class="text-left">備考・イベント</th></tr></thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let myChart = null;
+        const fmt = new Intl.NumberFormat('ja-JP');
+        let userManualDates = JSON.parse(localStorage.getItem('fxCompoundPro_Dates')) || {};
+
+        function updateManualDate(key, value) {
+            userManualDates[key] = value;
+            localStorage.setItem('fxCompoundPro_Dates', JSON.stringify(userManualDates));
+            runSim();
+        }
+
+        function formatDateString(dateObj) {
+            return `${dateObj.getFullYear()}-${(dateObj.getMonth() + 1).toString().padStart(2, '0')}-${dateObj.getDate().toString().padStart(2, '0')}`;
+        }
+
+        function generateAnnualCard(year, swap, balance) {
+            let taxRate = 0.20315;
+            let exactTax = swap * taxRate;
+            let unit = balance <= 38500000 ? 300000 : 500000;
+            let predictedTaxPaid = Math.ceil(exactTax / unit) * unit;
+            let netProfit = swap - predictedTaxPaid;
+            return `<div class="annual-card"><div class="annual-year-title">${year}年 実績</div><div class="annual-row"><span>${year}年スワップ益</span><span>¥${fmt.format(Math.round(swap))}</span></div><div class="annual-row"><span>${year+1}年3月の税金</span><span style="color: var(--accent-red);">-¥${fmt.format(predictedTaxPaid)}</span></div><div class="annual-net-row"><span>${year}年の純利益</span><span>+¥${fmt.format(Math.round(netProfit))}</span></div></div>`;
+        }
+
+        function runSim() {
+            const startFund = parseFloat(document.getElementById('initFund').value);
+            const trySwapRate = parseFloat(document.getElementById('trySwap').value);
+            const phaseLimit = parseFloat(document.getElementById('phaseLimit').value);
+            const phase1Step = parseFloat(document.getElementById('phase1Step').value);
+            const phase2Step = parseFloat(document.getElementById('phase2Step').value);
+            const withdrawAmount = parseFloat(document.getElementById('withdrawAmount').value);
+            const withdrawStartYear = parseInt(document.getElementById('withdrawStartYear').value);
+            const withdrawStartMonth = parseInt(document.getElementById('withdrawStartMonth').value);
+            
+            const startDate = new Date(2026, 0, 1); 
+            const endDate = new Date(2034, 11, 31);
+            
+            let milestones = [];
+            let cur = startFund + phase1Step;
+            while(cur <= phaseLimit) { milestones.push(cur); cur += phase1Step; }
+            cur = phaseLimit + phase2Step;
+            while(cur <= 200000000) { milestones.push(cur); cur += phase2Step; }
+
+            let balance = startFund;
+            let zarPos = 1000000;
+            let mxnPos = 1000000;
+            let tryPos = 8000000; 
+            const buyUnit = 100000; 
+            const zarSwap = 13.1;
+            const mxnSwap = 14.1;
+            
+            let yearlySwaps = {};
+            let currentYearSwap = 0;
+            let monthSwapEarned = 0;
+            let simDate = new Date(startDate);
+            let offsetDays = 0; 
+            let boughtThisMonth = 0;
+            let monthEvents = [];
+            let monthlyLogsMap = new Map();
+            let annualLogsMap = new Map();
+            let milestoneLogs = [];
+            let reachedSet = new Set();
+
+            while (simDate <= endDate) {
+                const sY = simDate.getFullYear();
+                const sM = simDate.getMonth() + 1;
+                const sD = simDate.getDate();
+                let prevBalance = balance;
+                
+                const isWithdrawalPeriod = (sY > withdrawStartYear) || (sY === withdrawStartYear && sM >= withdrawStartMonth);
+                const isValidWithdrawDate = !(sY === 2026 && sM < 7);
+                if (isWithdrawalPeriod && isValidWithdrawDate && sD === 1) {
+                    balance -= withdrawAmount;
+                    monthEvents.push(`<span class='tag tag-withdraw'>引出 -${fmt.format(withdrawAmount/10000)}万</span>`);
+                    prevBalance = balance; 
+                }
+                
+                if (sM === 3 && sD === 16) {
+                    const prevYear = sY - 1;
+                    if (yearlySwaps[prevYear]) {
+                        const tax = yearlySwaps[prevYear] * 0.20315;
+                        const unit = balance <= 38500000 ? 300000 : 500000;
+                        const taxPaid = Math.ceil(tax / unit) * unit;
+                        balance -= taxPaid;
+                        monthEvents.push(`<span class='tag tag-tax'>税金 -${taxPaid/10000}万</span>`);
+                        prevBalance = balance; 
+                    }
+                }
+                
+                const dailyTotalSwap = (zarPos/10000)*zarSwap + (mxnPos/10000)*mxnSwap + (tryPos/10000)*trySwapRate;
+                balance += dailyTotalSwap;
+                currentYearSwap += dailyTotalSwap;
+                monthSwapEarned += dailyTotalSwap; 
+                
+                for (let i = 0; i < milestones.length; i++) {
+                    let M = milestones[i];
+                    if (prevBalance < M && balance >= M) {
+                        let isRevisit = reachedSet.has(M);
+                        reachedSet.add(M);
+                        let overrideKey = `${M}_${isRevisit ? 'revisit' : 'first'}`;
+                        if (userManualDates[overrideKey]) {
+                            let mDate = new Date(userManualDates[overrideKey]);
+                            offsetDays = Math.round((mDate.getTime() - simDate.getTime()) / 86400000);
+                        }
+                        
+                        let boughtNow = false;
+                        let specialEventHTML = "";
+                        if (!isRevisit) {
+                            if (M === 31400000) { tryPos += 100000; boughtThisMonth += 1; specialEventHTML = `<span class='tag tag-buy' style='margin-left: 6px;'>+10万通貨 (810万へ)</span>`; }
+                            else if (M === 31700000) { tryPos += 1900000; boughtThisMonth += 19; specialEventHTML = `<span class='tag tag-buy' style='margin-left: 6px;'>+190万通貨 (1000万到達)</span>`; }
+                            else if (M === 33200000) { balance -= 1200000; specialEventHTML = `<span class='tag tag-tax' style='margin-left: 6px;'>税金支払 -120万 (3200万へ)</span>`; monthEvents.push(`<span class='tag tag-tax'>税金支払 -120万</span>`); }
+                            else if (M > 50000000) { tryPos += buyUnit; boughtThisMonth++; boughtNow = true; }
+                        }
+                        
+                        let displayDate = new Date(simDate.getTime() + offsetDays * 86400000);
+                        let displayDateStr = formatDateString(displayDate);
+                        let statusTag = isRevisit ? `<span class='tag milestone-revisit'>到達 (再)</span>` : `<span class='tag milestone-first'>初回到達</span>`;
+                        let buyTag = boughtNow ? `<span class='tag tag-buy' style='margin-left: 6px;'>+10万通貨買増</span>` : ``;
+                        let offsetTag = (offsetDays !== 0 && !userManualDates[overrideKey]) ? `<span class='tag tag-offset' style='margin-left: 6px;'>補正連動 (${offsetDays > 0 ? '+':''}${offsetDays}日)</span>` : ``;
+                        
+                        milestoneLogs.push(`<tr><td class="text-center"><input type="date" class="date-edit" value="${displayDateStr}" onchange="updateManualDate('${overrideKey}', this.value)" title="実際の日付に変更すると、ここから先の未来予測が連動して補正されます"></td><td class="text-right" style="font-weight: 700; color: white;">¥${fmt.format(M)}</td><td class="text-right" style="font-weight: 600; color: var(--accent-gold);">${fmt.format(tryPos/10000)} 万通貨</td><td class="text-left">${statusTag}${specialEventHTML}${buyTag}${offsetTag}</td></tr>`);
+                    }
+                }
+                
+                let currentDisplayDate = new Date(simDate.getTime() + offsetDays * 86400000);
+                let nextSimDate = new Date(simDate.getTime() + 86400000);
+                
+                if (simDate.getMonth() !== nextSimDate.getMonth()) {
+                    if (boughtThisMonth > 0) monthEvents.push(`<span class='tag tag-buy'>リラ +${boughtThisMonth * 10}万通貨</span>`);
+                    let eventsStr = monthEvents.join(" ") || '<span style="color: var(--border-color);">-</span>';
+                    let dY = currentDisplayDate.getFullYear();
+                    let dM = currentDisplayDate.getMonth() + 1;
+                    let labelKey = `${dY}-${dM.toString().padStart(2, '0')}`;
+                    
+                    monthlyLogsMap.set(labelKey, {
+                        label: `${dY}年${dM}月`, balance: balance, tryPos: tryPos / 10000,
+                        html: `<tr><td class="text-center" style="font-weight: 600;">${dY}/${dM.toString().padStart(2, '0')}</td><td class="text-right" style="font-weight: 700; color: white;">¥${fmt.format(Math.round(balance))}</td><td class="text-right highlight-cyan">+¥${fmt.format(Math.round(monthSwapEarned))}</td><td class="text-right">${fmt.format(tryPos/10000)} 万</td><td class="text-left" style="padding-left: 20px;">${eventsStr}</td></tr>`
+                    });
+                    monthSwapEarned = 0; boughtThisMonth = 0; monthEvents = [];
+                }
+                
+                if (simDate.getFullYear() !== nextSimDate.getFullYear()) {
+                    let dY = currentDisplayDate.getFullYear();
+                    yearlySwaps[sY] = currentYearSwap;
+                    annualLogsMap.set(dY, generateAnnualCard(dY, currentYearSwap, balance));
+                    currentYearSwap = 0;
+                }
+                simDate = nextSimDate;
+            }
+            
+            let sortedMonthlyLogs = Array.from(monthlyLogsMap.keys()).sort().map(k => monthlyLogsMap.get(k));
+            let sortedAnnualLogs = Array.from(annualLogsMap.keys()).sort((a,b)=>a-b).map(k => annualLogsMap.get(k));
+            
+            document.getElementById('tableBody').innerHTML = sortedMonthlyLogs.map(log => log.html).join('');
+            document.getElementById('milestoneBody').innerHTML = milestoneLogs.join('');
+            document.getElementById('annualSummaryContainer').innerHTML = sortedAnnualLogs.join('');
+            
+            let labels = sortedMonthlyLogs.map(log => log.label);
+            let balanceData = sortedMonthlyLogs.map(log => log.balance);
+            let tryPosData = sortedMonthlyLogs.map(log => log.tryPos);
+            updateChart(labels, balanceData, tryPosData);
+        }
+
+        function updateChart(labels, balanceData, tryPosData) {
+            const ctx = document.getElementById('simChart').getContext('2d');
+            let gradientBlue = ctx.createLinearGradient(0, 0, 0, 400);
+            gradientBlue.addColorStop(0, 'rgba(0, 212, 255, 0.4)');
+            gradientBlue.addColorStop(1, 'rgba(0, 212, 255, 0.0)');
+
+            if (myChart) myChart.destroy();
+            Chart.defaults.color = '#94A3B8';
+            Chart.defaults.font.family = "'Inter', 'Noto Sans JP', sans-serif";
+
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: '月末残高 (円)', data: balanceData, borderColor: '#00D4FF', backgroundColor: gradientBlue, borderWidth: 2, yAxisID: 'y', fill: true, pointRadius: 0, pointHoverRadius: 6, tension: 0.3 },
+                        { label: 'リラ保有量 (万通貨)', data: tryPosData, borderColor: '#FACC15', backgroundColor: 'transparent', borderWidth: 2, yAxisID: 'y1', borderDash: [5, 5], pointRadius: 0, pointHoverRadius: 6, tension: 0.3 }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+                    plugins: { legend: { position: 'top', labels: { padding: 20, usePointStyle: true, pointStyle: 'circle' } }, tooltip: { backgroundColor: 'rgba(15, 23, 42, 0.9)', titleColor: '#fff', bodyColor: '#E2E8F0', borderColor: '#1F2940', borderWidth: 1, padding: 12 } },
+                    scales: {
+                        x: { grid: { display: false, drawBorder: false } },
+                        y: { type: 'linear', display: true, position: 'left', grid: { color: 'rgba(255, 255, 255, 0.05)', drawBorder: false }, ticks: { callback: function(value) { return value / 10000 + '万'; } } },
+                        y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { callback: function(value) { return value + '万'; } } }
+                    }
+                }
+            });
+        }
+
+        window.onload = runSim;
+
+        // --- PWA オフライン対応用のService Worker登録 ---
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('Offline Engine Ready!', reg))
+                    .catch(err => console.error('SW Registration failed', err));
+            });
+        }
+    </script>
+</body>
+</html>
